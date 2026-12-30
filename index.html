@@ -1,0 +1,1147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bubblingual: read Korean, Chinese and Japanese comics in English</title>
+  <meta name="description" content="A browser extension that letters the English translation into each speech balloon, on the page you already have open.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Bubblingual: read Korean, Chinese and Japanese comics in English">
+  <meta property="og:description" content="A browser extension that letters the English translation into each speech balloon, on the page you already have open.">
+  <meta property="og:image" content="https://jorgejaceval.github.io/bubblingual/assets/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Bubblingual: read Korean, Chinese and Japanese comics in English">
+  <meta name="twitter:description" content="A browser extension that letters the English translation into each speech balloon, on the page you already have open.">
+  <meta name="twitter:image" content="https://jorgejaceval.github.io/bubblingual/assets/share.png">
+  <link rel="icon" type="image/png" href="assets/icon-128.png">
+  <script>document.documentElement.classList.add('has-js')</script>
+  <style>
+    /* Fuente local del titular con licencia OFL en assets/fonts/OFL-comicneue.txt */
+    @font-face {
+      font-family: 'Comic Neue';
+      src: url('assets/fonts/comic.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --hairline: #e2e8f0;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 1rem;
+      line-height: 1.5;
+      color: var(--ink);
+      background: var(--bg);
+      overflow-x: clip;
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Distribución móvil primero: cabecera, tira, formulario y textos */
+    .layout {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .has-js .layout {
+      padding-bottom: 68px;
+    }
+
+    .rail,
+    .stream {
+      display: contents;
+    }
+
+    .intro {
+      order: 1;
+      padding: 12px 16px 8px;
+    }
+
+    .strip-section {
+      order: 2;
+    }
+
+    .vote {
+      order: 3;
+      padding: 24px 16px 20px;
+      border-top: 1px solid var(--hairline);
+      scroll-margin-top: 16px;
+    }
+
+    .copy-while {
+      order: 4;
+      padding: 24px 16px 8px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .copy-faq {
+      order: 5;
+      padding: 24px 16px 8px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .site-footer {
+      order: 6;
+      padding: 20px 16px 28px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .site-footer a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Marca y globo ovalado de cómic */
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 8px;
+    }
+
+    .brand-icon {
+      width: 26px;
+      height: 26px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 1.0625rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .balloon {
+      position: relative;
+      margin: 0 0 18px;
+      padding: 20px 26px;
+      background: var(--bg);
+      border: 2.5px solid var(--ink);
+      border-radius: 50% / 42%;
+    }
+
+    .has-js .balloon {
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .balloon-svg {
+      display: none;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .has-js .balloon-svg {
+      display: block;
+    }
+
+    .balloon-text {
+      position: relative;
+      z-index: 1;
+      margin: 0;
+      font-family: 'Comic Neue', "Comic Sans MS", sans-serif;
+      font-weight: 700;
+      font-size: 29px;
+      line-height: 1.04;
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+      text-align: center;
+      text-wrap: balance;
+      color: var(--ink);
+      -webkit-text-stroke: 0.038em var(--ink);
+      paint-order: stroke fill;
+    }
+
+    .lead {
+      margin: 0;
+      font-size: 0.9375rem;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+
+    /* Barra de la tira pegada arriba mientras la tira está a la vista */
+    .strip-sticky-scope {
+      position: relative;
+    }
+
+    .strip-bar {
+      position: sticky;
+      top: 0;
+      z-index: 16;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding: 8px 16px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--hairline);
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .strip-prompt {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .strip-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toggle-btn {
+      appearance: none;
+      font: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.2;
+      padding: 5px 11px;
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .toggle-btn[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .alt-hint {
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    .alt-hint kbd {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.75rem;
+      padding: 1px 5px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      color: var(--ink);
+      background: #f8fafc;
+    }
+
+    /* Oculta la pista de Alt en pantallas táctiles */
+    @media (hover: none), (pointer: coarse) {
+      .alt-hint {
+        display: none;
+      }
+    }
+
+    /* Tira superpuesta: inglés abajo en flujo normal, coreano arriba recortado */
+    .strip-stage {
+      position: relative;
+      width: 100%;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .strip-after img,
+    .strip-before img {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .strip-before {
+      display: none;
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      will-change: clip-path;
+      clip-path: inset(0 0 0 0);
+    }
+
+    .has-js .strip-before {
+      display: block;
+    }
+
+    .strip-note {
+      margin: 10px 16px 24px;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    /* Línea horizontal fija de traducción con filete blanco de 2 px arriba, abajo y en los topes */
+    .wipe-line {
+      display: none;
+      position: fixed;
+      top: 55vh;
+      left: 0;
+      width: 0;
+      height: 6px;
+      background: #ffffff;
+      transform: translateY(-50%);
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+    }
+
+    .has-js .wipe-line.is-active {
+      display: block;
+      opacity: 1;
+    }
+
+    .wipe-line::before,
+    .wipe-line::after {
+      content: "";
+      position: absolute;
+      top: -4px;
+      width: 6px;
+      height: 14px;
+      background: #ffffff;
+      z-index: 1;
+    }
+
+    .wipe-line::before {
+      left: 0;
+    }
+
+    .wipe-line::after {
+      right: 0;
+    }
+
+    .wipe-core {
+      position: relative;
+      z-index: 2;
+      display: block;
+      margin: 2px 2px 0;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .wipe-core::before,
+    .wipe-core::after {
+      content: "";
+      position: absolute;
+      top: -4px;
+      width: 2px;
+      height: 10px;
+      background: var(--accent);
+    }
+
+    .wipe-core::before {
+      left: 0;
+    }
+
+    .wipe-core::after {
+      right: 0;
+    }
+
+    /* Encuesta */
+    .vote h2 {
+      margin: 0 0 8px;
+      font-size: 1.0625rem;
+      line-height: 1.3;
+    }
+
+    .field-label {
+      display: block;
+      margin: 12px 0 4px;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .language-select {
+      display: block;
+      width: 100%;
+      font: inherit;
+      font-size: 0.9375rem;
+      padding: 8px 11px;
+      border: 1.5px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    /* El control nativo ya separa el texto 4 px del borde */
+    .language-select {
+      padding-inline: 7px;
+    }
+
+    .language-select:focus {
+      border-color: var(--accent);
+    }
+
+    .vote-group {
+      margin: 10px 0 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .vote-group legend {
+      padding: 0;
+      margin-bottom: 4px;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .radio-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .radio-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      line-height: 1.35;
+      cursor: pointer;
+    }
+
+    .radio-option input[type="radio"] {
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .submit-btn {
+      appearance: none;
+      display: inline-block;
+      width: 100%;
+      margin-top: 12px;
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #ffffff;
+      font: inherit;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .submit-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
+    .form-note {
+      margin: 8px 0 0;
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+
+    .form-status {
+      margin: 8px 0 0;
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+
+    .form-status:empty {
+      display: none;
+    }
+
+    .form-status.is-success {
+      padding: 8px 11px;
+      border-left: 3px solid #166534;
+      background: #f0fdf4;
+      color: #14532d;
+    }
+
+    .form-status.is-error {
+      padding: 8px 11px;
+      border-left: 3px solid #991b1b;
+      background: #fef2f2;
+      color: #7f1d1d;
+    }
+
+    .form-status.is-preview {
+      padding: 8px 11px;
+      border-left: 3px solid var(--muted);
+      background: #f8fafc;
+      color: var(--ink);
+    }
+
+    /* Secciones informativas posteriores a la tira */
+    .copy-section h2,
+    .copy-while h2,
+    .copy-faq h2 {
+      margin: 0 0 14px;
+      font-size: 1.25rem;
+      line-height: 1.3;
+    }
+
+    .feature-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .feature-list p,
+    .faq-list dd {
+      margin: 0;
+    }
+
+    .faq-list {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .faq-item dt {
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    /* Barra inferior en teléfono para saltar al formulario */
+    .mobile-bar {
+      display: none;
+    }
+
+    .has-js .mobile-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      display: flex;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(255, 255, 255, 0.96);
+      border-top: 1px solid var(--hairline);
+    }
+
+    .has-js .mobile-bar.is-hidden {
+      display: none;
+    }
+
+    .mobile-bar-btn {
+      display: block;
+      width: 100%;
+      text-align: center;
+      text-decoration: none;
+      padding: 10px 16px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.9375rem;
+    }
+
+    /* Tabletas en vertical: centrar la tira sin estirarla de más */
+    @media (min-width: 560px) and (max-width: 899px) {
+      .intro,
+      .vote,
+      .copy-while,
+      .copy-faq,
+      .site-footer {
+        max-width: 560px;
+        width: 100%;
+        margin-inline: auto;
+      }
+
+      .strip-sticky-scope,
+      .strip-note {
+        max-width: 480px;
+        margin-inline: auto;
+      }
+
+      .strip-bar {
+        padding-inline: 0;
+      }
+
+      .strip-stage {
+        border: 1px solid var(--line);
+      }
+
+      .strip-note {
+        margin-top: 10px;
+        margin-bottom: 28px;
+      }
+    }
+
+    /* Escritorio desde 900 px: columna izquierda fija (entra completa en 1280x720) y tira de 440 a 480 px */
+    @media (min-width: 900px) {
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(440px, 40vw, 470px);
+        gap: 48px;
+        align-items: start;
+        padding: 16px 32px 64px;
+      }
+
+      .has-js .layout {
+        padding-bottom: 64px;
+      }
+
+      .rail {
+        display: block;
+        grid-column: 1;
+        position: sticky;
+        top: 16px;
+        padding-right: 22px;
+      }
+
+      .stream {
+        display: block;
+        grid-column: 2;
+        min-width: 0;
+      }
+
+      .intro {
+        padding: 0 0 12px;
+      }
+
+      .brand {
+        margin-bottom: 8px;
+      }
+
+      .brand-icon {
+        width: 28px;
+        height: 28px;
+      }
+
+      .balloon {
+        margin-bottom: 12px;
+        padding: 22px 34px;
+      }
+
+      .balloon-text {
+        font-size: clamp(38px, 3vw, 41px);
+        line-height: 1.03;
+      }
+
+      .lead {
+        font-size: 0.9375rem;
+        line-height: 1.42;
+      }
+
+      .vote {
+        padding: 12px 0 0;
+      }
+
+      .strip-bar {
+        padding: 8px 0;
+      }
+
+      .strip-stage {
+        border: 1px solid var(--line);
+      }
+
+      .strip-note {
+        margin: 10px 0 36px;
+      }
+
+      .copy-while,
+      .copy-faq {
+        padding: 28px 0;
+      }
+
+      .site-footer {
+        padding: 20px 0 0;
+      }
+
+      .has-js .mobile-bar {
+        display: none;
+      }
+    }
+
+    @media (min-width: 900px) and (max-height: 620px) {
+      .rail {
+        max-height: calc(100dvh - 32px);
+        overflow-y: auto;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .toggle-btn,
+      .submit-btn {
+        transition: background-color 140ms ease, color 140ms ease;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wipe-line" id="wipe-line" aria-hidden="true"><span class="wipe-core"></span></div>
+
+  <main class="layout" id="top">
+    <div class="rail">
+      <header class="intro">
+        <div class="brand">
+          <img class="brand-icon" src="assets/icon-128.png" alt="" width="128" height="128">
+          <span class="brand-name">Bubblingual</span>
+        </div>
+        <div class="balloon" id="headline-balloon">
+          <svg class="balloon-svg" id="balloon-svg" aria-hidden="true" focusable="false">
+            <path id="balloon-path" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round" d=""/>
+          </svg>
+          <h1 class="balloon-text">Read it in English, right where it's drawn.</h1>
+        </div>
+        <p class="lead">Bubblingual is a free browser extension for manhwa, manhua and manga. It clears the original text from each balloon and letters the English in its place, on the page you already have open. It isn't in the extension stores yet.</p>
+      </header>
+
+      <section class="vote" id="vote" aria-labelledby="vote-heading">
+        <h2 id="vote-heading">Help decide what comes next</h2>
+        <form id="vote-form" novalidate>
+          <fieldset class="vote-group">
+            <legend>Bubblingual is free. What would you pay for, if anything?</legend>
+            <div class="radio-list">
+              <label class="radio-option"><input type="radio" name="pay" value="free"><span>Nothing. The free version is enough</span></label>
+              <label class="radio-option"><input type="radio" name="pay" value="monthly"><span>Better English with no setup, $5 a month</span></label>
+              <label class="radio-option"><input type="radio" name="pay" value="chapters"><span>Better English with no setup, $3 for 100 chapters</span></label>
+              <label class="radio-option"><input type="radio" name="pay" value="study"><span>Tools to learn the language, $8 a month</span></label>
+              <label class="radio-option"><input type="radio" name="pay" value="tip"><span>A tip now and then</span></label>
+            </div>
+          </fieldset>
+
+          <label class="field-label" for="vote-language">What language would you like to read in? (optional)</label>
+          <select class="language-select" id="vote-language" name="language">
+            <option value="">Choose one</option>
+            <option value="en">English</option>
+            <option value="ar">Arabic</option>
+            <option value="zh">Chinese</option>
+            <option value="fil">Filipino</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="hi">Hindi</option>
+            <option value="id">Indonesian</option>
+            <option value="it">Italian</option>
+            <option value="ja">Japanese</option>
+            <option value="ko">Korean</option>
+            <option value="pl">Polish</option>
+            <option value="pt">Portuguese</option>
+            <option value="ru">Russian</option>
+            <option value="es">Spanish</option>
+            <option value="th">Thai</option>
+            <option value="tr">Turkish</option>
+            <option value="vi">Vietnamese</option>
+            <option value="other">Another language</option>
+          </select>
+
+          <button type="submit" class="submit-btn" id="vote-submit">Send my answer</button>
+          <p class="form-status" id="vote-status" role="status" aria-live="polite"></p>
+          <p class="form-note">None of the paid options exist yet, and there's nothing to buy here. Answers are anonymous: we only see the total for each one. <a href="privacy.html#website">How they're counted</a></p>
+        </form>
+      </section>
+    </div>
+
+    <div class="stream">
+      <section class="strip-section" aria-label="Comic strip translation preview">
+        <div class="strip-sticky-scope">
+          <div class="strip-bar" id="strip-bar">
+            <span class="strip-prompt">Scroll to translate</span>
+            <div class="strip-actions">
+              <button type="button" class="toggle-btn" id="toggle-original" aria-pressed="false">Show original</button>
+              <span class="alt-hint">or hold <kbd>Alt</kbd></span>
+              <span class="sr-only" id="strip-status" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <div class="strip-stage" id="strip-stage">
+            <div class="strip-after">
+              <img src="assets/demo/after-1.webp" width="800" height="1400" decoding="async" alt="Night Shift, part 1: A small convenience store glows in a rainy alley under the caption “3 AM. No customers.” Inside behind the counter, the tired clerk yawns, “Yaaawn... Quiet again today.”">
+              <img src="assets/demo/after-2.webp" width="800" height="1400" loading="lazy" decoding="async" alt="Night Shift, part 2: Seen from inside, the glass door opens to a tiny black cat in a dark-red cloak on the threshold as the clerk begins, “Welco—” then yells, “A cat?!”">
+              <img src="assets/demo/after-3.webp" width="800" height="1400" loading="lazy" decoding="async" alt="Night Shift, part 3: A blue game-style system window reads “[Notification] The Dark Lord has entered.” Below, the cat glares from a low angle and says, “One can of tuna.” “I pay with souls.”">
+              <img src="assets/demo/after-4.webp" width="800" height="1400" loading="lazy" decoding="async" alt="Night Shift, part 4: Holding a barcode scanner beside a plain can, the deadpan clerk replies, “Cards only.” The cat's paw slides a black card across the counter: “...In one payment.”">
+            </div>
+            <div class="strip-before" id="strip-before" aria-hidden="true">
+              <img src="assets/demo/before-1.webp" width="800" height="1400" decoding="async" alt="">
+              <img src="assets/demo/before-2.webp" width="800" height="1400" loading="lazy" decoding="async" alt="">
+              <img src="assets/demo/before-3.webp" width="800" height="1400" loading="lazy" decoding="async" alt="">
+              <img src="assets/demo/before-4.webp" width="800" height="1400" loading="lazy" decoding="async" alt="">
+            </div>
+          </div>
+        </div>
+
+        <p class="strip-note">The story and art were made for this demo, the art with AI image generation. GPT-6 Luna wrote the English through Bubblingual, with no retouching. Without an AI key your browser's translator writes it, and it's rougher.</p>
+      </section>
+
+      <section class="copy-while" aria-labelledby="while-heading">
+        <h2 id="while-heading">While you read</h2>
+        <ul class="feature-list">
+          <li>
+            <p><strong>Your comics stay on your computer.</strong> Finding the balloons, reading them, translating them and clearing the art all happen in your browser. There's no account and no limit.</p>
+          </li>
+          <li>
+            <p><strong>Better English when you want it.</strong> Your browser's translator gets the story across, but it trips over names and slang. Add your own AI key and Bubblingual does much better. Only the text goes to the service you choose, and a chapter usually costs less than one US cent.</p>
+          </li>
+          <li>
+            <p><strong>The original is one key away.</strong> Hold Alt to see the page as it was drawn. In study mode it's the other way round: you read the original, and the English appears in the balloon you point at.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="copy-faq" aria-labelledby="faq-heading">
+        <h2 id="faq-heading">Before you ask</h2>
+        <dl class="faq-list">
+          <div class="faq-item">
+            <dt>Which languages?</dt>
+            <dd>Korean, Chinese and Japanese into English. It was built for vertical strips first. Other languages may follow, and your answer in the poll helps decide which.</dd>
+          </div>
+          <div class="faq-item">
+            <dt>Which browsers?</dt>
+            <dd>Chrome 140 or later and Edge 148 or later, on a computer.</dd>
+          </div>
+          <div class="faq-item">
+            <dt>When can I use it?</dt>
+            <dd>It's built, but it isn't in the extension stores yet. The link will be on this page as soon as it is.</dd>
+          </div>
+          <div class="faq-item">
+            <dt>What will it cost?</dt>
+            <dd>The extension is free, with no limits. If you add your own AI key, you pay that service directly. A paid option may come later, and the poll helps decide which one.</dd>
+          </div>
+          <div class="faq-item">
+            <dt>Does it come with comics?</dt>
+            <dd>No. Bubblingual doesn't host, download or unlock anything. It translates pages you can already open, so please read from sources you have the right to use.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <footer class="site-footer">
+        <span>Bubblingual</span>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="sample.html">Sample comic</a>
+        <a href="https://github.com/JorgeJaceval/bubblingual/issues">Questions and problems</a>
+      </footer>
+    </div>
+  </main>
+
+  <div class="mobile-bar" id="mobile-bar">
+    <a class="mobile-bar-btn" id="mobile-bar-link" href="#vote">Help decide what comes next</a>
+  </div>
+
+  <script>
+    (() => {
+      // Cada respuesta es un archivo mínimo publicado en GitHub: su contador de descargas es el total de esa respuesta.
+      const VOTES = 'https://github.com/JorgeJaceval/bubblingual/releases/download/poll/';
+
+      const LINE_RATIO = 0.55;
+      const MSG_SUCCESS = 'Thank you. Your answer is counted.';
+      const MSG_ERROR = "That didn't go through. Check your connection and try again.";
+      const MSG_EMPTY = 'Choose one of the options first.';
+      const MSG_DONE = 'You already answered from this browser. Thank you.';
+
+      const stage = document.getElementById('strip-stage');
+      const beforeLayer = document.getElementById('strip-before');
+      const wipeLine = document.getElementById('wipe-line');
+      const toggleBtn = document.getElementById('toggle-original');
+      const stripStatus = document.getElementById('strip-status');
+      const balloon = document.getElementById('headline-balloon');
+      const balloonSvg = document.getElementById('balloon-svg');
+      const balloonPath = document.getElementById('balloon-path');
+
+      let stripTop = 0;
+      let stripHeight = 0;
+      let lineY = 0;
+      let rafId = 0;
+      let manualOriginal = false;
+      let altHeld = false;
+      let stripInView = true;
+
+      // Dibuja un único trazado SVG ovalado con cola curva hacia la tira según el ancho de pantalla.
+      function updateBalloonPath() {
+        const w = balloon.offsetWidth;
+        const h = balloon.offsetHeight;
+        if (!w || !h) return;
+
+        balloonSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        const desktop = window.innerWidth >= 900;
+        const pad = 2;
+        const x0 = pad;
+        const y0 = pad;
+        const x1 = w - pad;
+        const y1 = h - pad;
+        const cx = w / 2;
+        const cy = h / 2;
+        const sx = Math.min(w * 0.44, 210);
+        const sy = h * 0.48;
+
+        let d;
+        if (desktop) {
+          // Óvalo horizontal con cola curva saliendo por la derecha hacia la tira.
+          const tailTopY = Math.round(cy - 6);
+          const tailBotY = Math.round(cy + 11);
+          const tipX = Math.round(x1 + 22);
+          const tipY = Math.round(cy + 7);
+          d = [
+            `M ${cx} ${y0}`,
+            `C ${cx + sx} ${y0}, ${x1} ${cy - sy}, ${x1} ${tailTopY}`,
+            `Q ${x1 + 12} ${tailTopY - 2}, ${tipX} ${tipY}`,
+            `Q ${x1 + 10} ${tailBotY + 3}, ${x1 - 1} ${tailBotY}`,
+            `C ${x1 - 4} ${cy + sy}, ${cx + sx} ${y1}, ${cx} ${y1}`,
+            `C ${cx - sx} ${y1}, ${x0} ${cy + sy}, ${x0} ${cy}`,
+            `C ${x0} ${cy - sy}, ${cx - sx} ${y0}, ${cx} ${y0}`,
+            'Z'
+          ].join(' ');
+        } else {
+          // Óvalo con cola curva saliendo por abajo hacia la tira.
+          const tx0 = Math.round(Math.min(72, w * 0.22));
+          const tx1 = tx0 + 18;
+          const tipX = tx0 - 10;
+          const tipY = y1 + 17;
+          d = [
+            `M ${cx} ${y0}`,
+            `C ${cx + sx} ${y0}, ${x1} ${cy - sy}, ${x1} ${cy}`,
+            `C ${x1} ${cy + sy}, ${cx + sx} ${y1}, ${cx} ${y1}`,
+            `C ${cx - sx * 0.35} ${y1}, ${tx1 + 12} ${y1}, ${tx1} ${y1 - 1}`,
+            `Q ${tx1 - 6} ${y1 + 10}, ${tipX} ${tipY}`,
+            `Q ${tx0 - 4} ${y1 + 8}, ${tx0} ${y1 - 1}`,
+            `C ${tx0 * 0.45} ${y1 - 2}, ${x0} ${cy + sy}, ${x0} ${cy}`,
+            `C ${x0} ${cy - sy}, ${cx - sx} ${y0}, ${cx} ${y0}`,
+            'Z'
+          ].join(' ');
+        }
+        balloonPath.setAttribute('d', d);
+      }
+
+      // Mide la geometría solo al iniciar o cambiar el tamaño, nunca en cada cuadro de desplazamiento.
+      function measure() {
+        updateBalloonPath();
+        const rect = stage.getBoundingClientRect();
+        stripTop = rect.top + window.scrollY;
+        stripHeight = rect.height;
+        lineY = Math.round(window.innerHeight * LINE_RATIO);
+        wipeLine.style.top = lineY + 'px';
+        wipeLine.style.left = Math.max(0, Math.round(rect.left)) + 'px';
+        wipeLine.style.width = Math.round(rect.width) + 'px';
+        render();
+      }
+
+      function render() {
+        rafId = 0;
+        const showFullOriginal = manualOriginal || altHeld;
+        if (showFullOriginal) {
+          beforeLayer.style.clipPath = 'inset(0px 0 0 0)';
+          wipeLine.classList.remove('is-active');
+          return;
+        }
+        const rawCut = window.scrollY + lineY - stripTop;
+        const cut = Math.max(0, Math.min(stripHeight, Math.round(rawCut)));
+        beforeLayer.style.clipPath = 'inset(' + cut + 'px 0 0 0)';
+        const crossesStrip = stripHeight > 0 && cut > 0 && cut < stripHeight;
+        wipeLine.classList.toggle('is-active', crossesStrip);
+      }
+
+      function scheduleRender() {
+        if (!rafId) rafId = window.requestAnimationFrame(render);
+      }
+
+      function syncToggleUi() {
+        const active = manualOriginal || altHeld;
+        toggleBtn.setAttribute('aria-pressed', String(manualOriginal));
+        toggleBtn.textContent = active ? 'Show English' : 'Show original';
+      }
+
+      toggleBtn.addEventListener('click', () => {
+        manualOriginal = !manualOriginal;
+        syncToggleUi();
+        stripStatus.textContent = manualOriginal ? 'Showing original strip' : 'Showing English translation';
+        render();
+      });
+
+      // Vigila si la tira está en pantalla para interceptar Alt solo entonces.
+      if ('IntersectionObserver' in window) {
+        const stripObserver = new IntersectionObserver((entries) => {
+          stripInView = entries[0].isIntersecting;
+          if (!stripInView && altHeld) {
+            altHeld = false;
+            syncToggleUi();
+            render();
+          }
+        }, { threshold: 0 });
+        stripObserver.observe(stage);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Alt') return;
+        if (!stripInView) return;
+        e.preventDefault();
+        if (!altHeld) {
+          altHeld = true;
+          syncToggleUi();
+          render();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key !== 'Alt' || !altHeld) return;
+        e.preventDefault();
+        altHeld = false;
+        syncToggleUi();
+        render();
+      });
+
+      function releaseAltOnBlur() {
+        if (!altHeld) return;
+        altHeld = false;
+        syncToggleUi();
+        render();
+      }
+
+      window.addEventListener('blur', releaseAltOnBlur);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) releaseAltOnBlur();
+      });
+
+      window.addEventListener('scroll', scheduleRender, { passive: true });
+      window.addEventListener('resize', measure, { passive: true });
+
+      if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(measure);
+        ro.observe(document.documentElement);
+        ro.observe(stage);
+        ro.observe(balloon);
+      }
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(measure);
+      }
+
+      measure();
+
+      // Barra inferior móvil: se oculta cuando la encuesta está visible.
+      const voteSection = document.getElementById('vote');
+      const mobileBar = document.getElementById('mobile-bar');
+      const mobileBarLink = document.getElementById('mobile-bar-link');
+
+      if ('IntersectionObserver' in window) {
+        const barObserver = new IntersectionObserver((entries) => {
+          const visible = entries[0].isIntersecting;
+          mobileBar.classList.toggle('is-hidden', visible);
+          mobileBar.setAttribute('aria-hidden', String(visible));
+          if (visible) {
+            mobileBarLink.setAttribute('tabindex', '-1');
+          } else {
+            mobileBarLink.removeAttribute('tabindex');
+          }
+        }, { threshold: 0.05 });
+        barObserver.observe(voteSection);
+      }
+
+      // Encuesta: cada respuesta es la descarga de un archivo mínimo, y GitHub cuenta las descargas.
+      const form = document.getElementById('vote-form');
+      const submitBtn = document.getElementById('vote-submit');
+      const formStatus = document.getElementById('vote-status');
+      const remembered = {
+        get() { try { return localStorage.getItem('bubblingual-poll'); } catch { return null; } },
+        set() { try { localStorage.setItem('bubblingual-poll', 'answered'); } catch { /* sin almacenamiento solo se olvida */ } }
+      };
+
+      function setStatus(kind, text) {
+        formStatus.className = 'form-status' + (kind ? ' is-' + kind : '');
+        formStatus.textContent = text;
+      }
+
+      function finish(text) {
+        for (const field of form.elements) field.disabled = true;
+        setStatus('success', text);
+      }
+
+      if (remembered.get()) finish(MSG_DONE);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const { pay, language } = Object.fromEntries(new FormData(form));
+        if (!pay) {
+          setStatus('error', MSG_EMPTY);
+          form.elements.pay[0].focus();
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.setAttribute('aria-busy', 'true');
+        setStatus('', '');
+        try {
+          await Promise.all(['pay-' + pay, language && 'read-' + language].filter(Boolean).map((name) => fetch(VOTES + name + '.txt', {
+            mode: 'no-cors', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store'
+          })));
+          remembered.set();
+          finish(MSG_SUCCESS);
+        } catch {
+          setStatus('error', MSG_ERROR);
+          submitBtn.disabled = false;
+        } finally {
+          submitBtn.removeAttribute('aria-busy');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
